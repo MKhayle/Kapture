@@ -1,6 +1,6 @@
-<Project Sdk="Dalamud.NET.Sdk/14.0.2">
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
 	<PropertyGroup>
-		<Version>2.0.1.0</Version>
+		<Version>2.0.2.0</Version>
 		<Title>Kapture</Title>
 		<Authors>kalilistic, maintained by Khayle</Authors>
 		<Deterministic>true</Deterministic>
@@ -59,8 +59,5 @@
 		<EmbeddedResource Include="Kapture\Resource\translation\ru.json" />
 		<None Remove="Kapture\Resource\translation\zh.json" />
 		<EmbeddedResource Include="Kapture\Resource\translation\zh.json" />
-	</ItemGroup>
-	<ItemGroup>
-	  <PackageReference Update="DotNet.ReproducibleBuilds" Version="2.0.2" />
 	</ItemGroup>
 </Project>
