@@ -21,6 +21,7 @@ using Lumina.Extensions;
 using Lumina.Excel.Sheets;
 using static FFXIVClientStructs.FFXIV.Client.Game.UI.NpcTrade;
 using Dalamud.Utility;
+using Dalamud.Game.Chat;
 
 // ReSharper disable UseCollectionExpression
 // ReSharper disable once ClassNeverInstantiated.Global
@@ -100,6 +101,12 @@ namespace Kapture
         /// </summary>
         [PluginService]
         public static ICondition Condition { get; private set; } = null!;
+
+        /// <summary>
+        /// Gets object table.
+        /// </summary>
+        [PluginService]
+        public static IObjectTable ObjectTable { get; private set; } = null!;
 
         /// <summary>
         /// Gets party list.
@@ -221,13 +228,13 @@ namespace Kapture
         /// <inheritdoc />
         public string GetLocalPlayerName()
         {
-            return ClientState.LocalPlayer?.Name.ToString() ?? string.Empty;
+            return ObjectTable.LocalPlayer?.Name.ToString() ?? string.Empty;
         }
 
         /// <inheritdoc />
         public string GetLocalPlayerWorld()
         {
-            return ClientState.LocalPlayer?.HomeWorld.Value.Name.ToString() ?? string.Empty;
+            return ObjectTable.LocalPlayer?.HomeWorld.Value.Name.ToString() ?? string.Empty;
         }
 
         /// <inheritdoc />
@@ -482,7 +489,7 @@ namespace Kapture
             ClientState.TerritoryChanged -= this.TerritoryChanged;
         }
 
-        private void TerritoryChanged(ushort territoryType)
+        private void TerritoryChanged(uint territoryType)
         {
             try
             {
@@ -500,20 +507,19 @@ namespace Kapture
             }
         }
 
-        private void ChatMessageHandled(
-            XivChatType type, int timestamp, ref SeString sender, ref SeString message, ref bool isHandled)
+        private void ChatMessageHandled(IHandleableChatMessage message)
         {
             // check if enabled
             if (!this.Configuration.Enabled) return;
 
             // log for debugging
-            if (this.Configuration.DebugLoggingEnabled) PluginLog.Info("[ChatMessage]" + type + ":" + message);
+            if (this.Configuration.DebugLoggingEnabled) PluginLog.Info("[ChatMessage]" + message.LogKind + ":" + message);
 
             // combat check
             if (this.Configuration.RestrictInCombat && this.InCombat()) return;
 
             // lookup territory and content
-            var xivChatType = (ushort)type;
+            var xivChatType = message.LogKind;
             var territoryTypeId = this.GetTerritoryType();
             var contentId = this.GetContentId();
 
@@ -527,17 +533,17 @@ namespace Kapture
 
             // filter out bad messages
             if (!Enum.IsDefined(typeof(LootMessageType), xivChatType)) return;
-            if (!message.Payloads.Any(payload => payload is ItemPayload)) return;
-            var logKind = (LogKind)((uint)type & ~(~0 << 7));
+            if (!message.Message.Payloads.Any(payload => payload is ItemPayload)) return;
+            var logKind = (LogKind)((uint)message.LogKind & ~(~0 << 7));
             if (!Enum.IsDefined(typeof(LogKind), logKind)) return;
 
             // build initial loot message
             var lootMessage = new LootMessage
             {
-                XivChatType = xivChatType,
+                XivChatType = (uint)xivChatType,
                 LogKind = logKind,
                 LootMessageType = (LootMessageType)xivChatType,
-                Message = message.TextValue,
+                Message = message.Message.TextValue,
             };
 
             // add name fields for logging/display
@@ -545,7 +551,7 @@ namespace Kapture
             lootMessage.LootMessageTypeName = Enum.GetName(typeof(LootMessageType), lootMessage.LootMessageType) ?? string.Empty;
 
             // add item and message part payloads
-            foreach (var payload in message.Payloads)
+            foreach (var payload in message.Message.Payloads)
             {
                 switch (payload)
                 {
